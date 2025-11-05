@@ -20,6 +20,7 @@ class TripViewModel: ObservableObject {
     @Published var isProcessingDeepAnalyze = false  // Block other commands during deep analyze
     @Published var isPlayingIntroAudio = false  // Track if intro audio is playing
     @Published var hasPlayedIntro = false  // Track if intro has been played this session
+    @Published var isPaused = false  // Track if trip is paused
 
     // MARK: - Services
     private let geminiService = GeminiAPIService()
@@ -118,6 +119,26 @@ class TripViewModel: ObservableObject {
             self.tripState = .idle
             self.currentStepIndex = 0
             self.currentPhotoIndex = 0
+            self.isPaused = false
+        }
+    }
+
+    func pauseTrip() {
+        print("⏸️ Pausing trip...")
+        isPaused = true
+        stopAllTimers()
+        ttsService.stopSpeaking()
+        speak("Trip paused")
+    }
+
+    func resumeTrip() {
+        print("▶️ Resuming trip...")
+        isPaused = false
+        speak("Resuming trip")
+
+        // Resume navigation after brief delay
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            self.startNavigationLoop()
         }
     }
 

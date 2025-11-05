@@ -13,7 +13,7 @@ struct NavAidApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            WelcomeView()
                 .environmentObject(tripViewModel)
                 .preferredColorScheme(.dark) // Black background for OLED
         }

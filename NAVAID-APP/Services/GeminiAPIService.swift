@@ -21,7 +21,8 @@ class GeminiAPIService {
 
         let body: [String: Any] = [
             "image_path": imagePath,
-            "personalization_enabled": true  // Always enabled in app
+            "personalization_enabled": true,  // Always enabled in app
+            "demo_mode": "IOS"  // Enforce Gemini 2.5 Flash on backend
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
@@ -47,7 +48,8 @@ class GeminiAPIService {
 
         let body: [String: Any] = [
             "image_path": imagePath,
-            "personalization_enabled": true  // Always enabled in app
+            "personalization_enabled": true,  // Always enabled in app
+            "demo_mode": "IOS"  // Enforce Gemini 2.5 Flash on backend
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
@@ -74,7 +76,8 @@ class GeminiAPIService {
         let body: [String: Any] = [
             "navigation_instruction": navigationInstruction,
             "image_path": imagePath,
-            "personalization_enabled": true  // Always enabled in app
+            "personalization_enabled": true,  // Always enabled in app
+            "demo_mode": "IOS"  // Enforce Gemini 2.5 Flash on backend
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
@@ -98,7 +101,10 @@ class GeminiAPIService {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        let body: [String: Any] = ["image_path": imagePath]
+        let body: [String: Any] = [
+            "image_path": imagePath,
+            "demo_mode": "IOS"  // Enforce Gemini 2.5 Flash on backend
+        ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let (data, response) = try await URLSession.shared.data(for: request)

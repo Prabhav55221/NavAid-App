@@ -10,6 +10,7 @@ import SwiftUI
 struct InTripView: View {
     @EnvironmentObject var tripViewModel: TripViewModel
     @State private var colorScheme: NavAidColorScheme? = nil
+    @State private var showingSOSAlert = false
 
     var body: some View {
         ZStack {
@@ -39,8 +40,8 @@ struct InTripView: View {
                         .background(
                             RoundedRectangle(cornerRadius: 24)
                                 .fill(tripViewModel.isProcessingDeepAnalyze ? (colorScheme?.pauseColor ?? AppColors.pastelOrange).opacity(0.5) : (colorScheme?.pauseColor ?? AppColors.pastelOrange))
-                                .shadow(color: (colorScheme?.pauseColor ?? AppColors.pastelOrange).opacity(0.4), radius: 10, x: 0, y: 5)
                         )
+                        .shadow(color: (colorScheme?.pauseColor ?? AppColors.pastelOrange).opacity(0.5), radius: 12, x: 0, y: 6)
                     }
                     .disabled(tripViewModel.isProcessingDeepAnalyze)
 
@@ -61,8 +62,8 @@ struct InTripView: View {
                         .background(
                             RoundedRectangle(cornerRadius: 24)
                                 .fill(colorScheme?.endColor ?? AppColors.pastelRed)
-                                .shadow(color: (colorScheme?.endColor ?? AppColors.pastelRed).opacity(0.4), radius: 10, x: 0, y: 5)
                         )
+                        .shadow(color: (colorScheme?.endColor ?? AppColors.pastelRed).opacity(0.5), radius: 12, x: 0, y: 6)
                     }
                 }
                 .padding(.horizontal, 24)
@@ -103,8 +104,8 @@ struct InTripView: View {
                         .background(
                             RoundedRectangle(cornerRadius: 24)
                                 .fill(colorScheme?.deepAnalyzeColor ?? AppColors.pastelPurple)
-                                .shadow(color: (colorScheme?.deepAnalyzeColor ?? AppColors.pastelPurple).opacity(0.4), radius: 10, x: 0, y: 5)
                         )
+                        .shadow(color: (colorScheme?.deepAnalyzeColor ?? AppColors.pastelPurple).opacity(0.5), radius: 12, x: 0, y: 6)
                     }
 
                     // Scene Understanding Button - Personalized Color
@@ -125,8 +126,8 @@ struct InTripView: View {
                         .background(
                             RoundedRectangle(cornerRadius: 24)
                                 .fill(tripViewModel.isProcessingDeepAnalyze ? (colorScheme?.sceneColor ?? AppColors.pastelGreen).opacity(0.5) : (colorScheme?.sceneColor ?? AppColors.pastelGreen))
-                                .shadow(color: (colorScheme?.sceneColor ?? AppColors.pastelGreen).opacity(0.4), radius: 10, x: 0, y: 5)
                         )
+                        .shadow(color: (colorScheme?.sceneColor ?? AppColors.pastelGreen).opacity(0.5), radius: 12, x: 0, y: 6)
                     }
                     .disabled(tripViewModel.isProcessingDeepAnalyze)
                 }
@@ -166,6 +167,63 @@ struct InTripView: View {
                     .padding(.bottom, 40)
                 }
             }
+
+            // Pause/Resume button - bottom left
+            VStack {
+                Spacer()
+                HStack {
+                    Button(action: {
+                        if tripViewModel.isPaused {
+                            tripViewModel.resumeTrip()
+                        } else {
+                            tripViewModel.pauseTrip()
+                        }
+                    }) {
+                        Image(systemName: tripViewModel.isPaused ? "play.circle.fill" : "pause.circle.fill")
+                            .font(.system(size: 32))
+                            .foregroundColor(.white)
+                            .padding(12)
+                            .background(
+                                Circle()
+                                    .fill(tripViewModel.isPaused ? AppColors.pastelGreen.opacity(0.8) : AppColors.pastelOrange.opacity(0.8))
+                                    .shadow(color: (tripViewModel.isPaused ? AppColors.pastelGreen : AppColors.pastelOrange).opacity(0.5), radius: 10)
+                            )
+                    }
+                    .padding(.leading, 20)
+                    .padding(.bottom, 40)
+                    Spacer()
+                }
+            }
+
+            // SOS button - bottom right
+            VStack {
+                Spacer()
+                HStack {
+                    Spacer()
+                    Button(action: {
+                        showingSOSAlert = true
+                        tripViewModel.speak("Emergency services called. 9-1-1.")
+                    }) {
+                        Text("SOS")
+                            .font(.system(size: 18, weight: .bold, design: .rounded))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .background(
+                                Capsule()
+                                    .fill(Color.red)
+                                    .shadow(color: Color.red.opacity(0.6), radius: 12)
+                            )
+                    }
+                    .padding(.trailing, 20)
+                    .padding(.bottom, 40)
+                }
+            }
+        }
+        .alert("Emergency Services", isPresented: $showingSOSAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("911 has been called.\nHelp is on the way.")
         }
         .onAppear {
             // Load personalized color scheme

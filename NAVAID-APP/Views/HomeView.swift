@@ -80,8 +80,8 @@ struct HomeView: View {
                         .background(
                             RoundedRectangle(cornerRadius: 24)
                                 .fill(colorScheme?.startColor ?? Color.green)
-                                .shadow(color: (colorScheme?.startColor ?? Color.green).opacity(0.4), radius: 10, x: 0, y: 5)
                         )
+                        .shadow(color: (colorScheme?.startColor ?? Color.green).opacity(0.5), radius: 12, x: 0, y: 6)
                     }
 
                     // Scene Understanding Button - RIGHT - Personalized Color
@@ -106,8 +106,8 @@ struct HomeView: View {
                         .background(
                             RoundedRectangle(cornerRadius: 24)
                                 .fill(colorScheme?.sceneColor ?? AppColors.pastelGreen)
-                                .shadow(color: (colorScheme?.sceneColor ?? AppColors.pastelGreen).opacity(0.4), radius: 10, x: 0, y: 5)
                         )
+                        .shadow(color: (colorScheme?.sceneColor ?? AppColors.pastelGreen).opacity(0.5), radius: 12, x: 0, y: 6)
                     }
                 }
                 .padding(.horizontal, 24)
@@ -115,16 +115,15 @@ struct HomeView: View {
             }
         }
         .overlay(
-            // Skip intro button - appears during intro audio
+            // Skip intro button - appears during intro audio - TOP LEFT
             Group {
                 if tripViewModel.isPlayingIntroAudio {
                     VStack {
                         HStack {
-                            Spacer()
                             Button(action: {
                                 tripViewModel.stopSpeaking()
                             }) {
-                                HStack(spacing: 8) {
+                                HStack(spacing: 6) {
                                     Text("Skip")
                                         .font(.system(size: 16, weight: .semibold, design: .rounded))
                                     Image(systemName: "forward.fill")
@@ -135,11 +134,13 @@ struct HomeView: View {
                                 .padding(.vertical, 10)
                                 .background(
                                     Capsule()
-                                        .fill(AppColors.pastelBlue.opacity(0.8))
+                                        .fill(AppColors.pastelBlue.opacity(0.9))
+                                        .shadow(color: AppColors.pastelBlue.opacity(0.4), radius: 8)
                                 )
                             }
-                            .padding(.trailing, 20)
+                            .padding(.leading, 20)
                             .padding(.top, 100)
+                            Spacer()
                         }
                         Spacer()
                     }
@@ -167,6 +168,19 @@ struct HomeView: View {
                 print("✅ Loaded personalized color scheme")
             }
 
+            // Listen for color scheme updates
+            NotificationCenter.default.addObserver(
+                forName: NSNotification.Name("ColorSchemeUpdated"),
+                object: nil,
+                queue: .main
+            ) { _ in
+                let colorService = ColorSchemeService()
+                if let updatedScheme = colorService.loadColorScheme() {
+                    colorScheme = updatedScheme
+                    print("✅ Auto-reloaded color scheme after update")
+                }
+            }
+
             // Only play intro audio on first appearance
             if !tripViewModel.hasPlayedIntro {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -188,6 +202,13 @@ struct HomeView: View {
                     // Refresh profile status when settings is dismissed
                     let profileService = UserProfileService()
                     isProfileComplete = profileService.profileExists()
+
+                    // Reload color scheme to pick up any changes made in settings
+                    let colorService = ColorSchemeService()
+                    if let updatedScheme = colorService.loadColorScheme() {
+                        colorScheme = updatedScheme
+                        print("✅ Reloaded color scheme after settings dismissal")
+                    }
                 }
         }
         .sheet(isPresented: $showingTripSetup) {

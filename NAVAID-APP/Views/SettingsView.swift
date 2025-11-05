@@ -185,6 +185,29 @@ class SettingsViewModel: ObservableObject {
         }
     }
 
+    func useDefaultAnswer() {
+        let questionKey = currentQuestion.key
+
+        guard let defaultAnswer = SurveyQuestion.defaultAnswers[questionKey] else {
+            statusMessage = "No default answer available"
+            return
+        }
+
+        // Save the default answer
+        answers[questionKey] = defaultAnswer
+        statusMessage = "Used default answer"
+        print("✅ Used default answer for \(questionKey): \(defaultAnswer)")
+
+        // Move to next question or finish
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            if self.isLastQuestion {
+                self.finishSurvey()
+            } else {
+                self.nextQuestion()
+            }
+        }
+    }
+
     func finishSurvey() {
         // Build profile from answers
         let profile = UserProfile(
@@ -235,10 +258,14 @@ class SettingsViewModel: ObservableObject {
             print("   Deep Analyze: \(scheme.deepAnalyzeButton)")
 
             statusMessage = "Profile and color scheme saved!"
+
+            // Notify app to reload colors
+            NotificationCenter.default.post(name: NSNotification.Name("ColorSchemeUpdated"), object: nil)
         } catch {
             print("⚠️ Failed to generate color scheme, using defaults: \(error)")
             // Save default scheme as fallback
             colorService.saveColorScheme(NavAidColorScheme.default)
+            NotificationCenter.default.post(name: NSNotification.Name("ColorSchemeUpdated"), object: nil)
         }
     }
 }
@@ -258,18 +285,18 @@ struct SettingsView: View {
             .ignoresSafeArea()
 
             VStack(spacing: 30) {
-                // Close button - Top Right
+                // Close button - Top Right (fixed position)
                 HStack {
                     Spacer()
                     Button(action: { dismiss() }) {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 32))
+                            .font(.system(size: 28))
                             .foregroundColor(.white.opacity(0.8))
-                            .padding()
+                            .padding(16)
                     }
                 }
-                .padding(.top, 20)
-                .padding(.trailing, 10)
+                .frame(height: 60)
+                .padding(.trailing, 5)
 
                 // Header
                 VStack(spacing: 10) {
@@ -281,6 +308,34 @@ struct SettingsView: View {
                         Text("Question \(viewModel.currentQuestionIndex + 1) of \(SurveyQuestion.questions.count)")
                             .font(.system(size: 20, weight: .medium, design: .rounded))
                             .foregroundColor(.white.opacity(0.7))
+
+                        // Progress Bar
+                        GeometryReader { geometry in
+                            ZStack(alignment: .leading) {
+                                // Background track
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(Color.white.opacity(0.2))
+                                    .frame(height: 8)
+
+                                // Progress fill
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [AppColors.pastelBlue, AppColors.pastelPurple],
+                                            startPoint: .leading,
+                                            endPoint: .trailing
+                                        )
+                                    )
+                                    .frame(
+                                        width: geometry.size.width * CGFloat(viewModel.currentQuestionIndex + 1) / CGFloat(SurveyQuestion.questions.count),
+                                        height: 8
+                                    )
+                                    .animation(.easeInOut(duration: 0.3), value: viewModel.currentQuestionIndex)
+                            }
+                        }
+                        .frame(height: 8)
+                        .padding(.horizontal, 40)
+                        .padding(.top, 10)
                     }
                 }
                 .padding(.top, 0)
@@ -288,46 +343,20 @@ struct SettingsView: View {
                 Spacer()
 
                 if viewModel.surveyComplete {
-                    // Survey complete
-                    VStack(spacing: 20) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 80))
-                            .foregroundColor(.green)
-
-                        Text("Profile Complete!")
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
-                            .foregroundColor(.white)
-
-                        Text(viewModel.statusMessage)
-                            .font(.system(size: 18, design: .rounded))
-                            .foregroundColor(.white.opacity(0.8))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal)
-
-                        Button(action: { dismiss() }) {
-                            Text("Done")
-                                .font(.system(size: 22, weight: .semibold, design: .rounded))
-                                .foregroundColor(.white)
-                                .frame(width: 200, height: 70)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 24)
-                                        .fill(Color.green)
-                                        .shadow(color: .green.opacity(0.4), radius: 10)
-                                )
-                        }
-                        .padding(.top, 20)
-                    }
+                    // Celebration Screen
+                    CelebrationView(statusMessage: viewModel.statusMessage, onDismiss: { dismiss() })
 
                 } else {
                     // Survey in progress
-                    VStack(spacing: 30) {
-                        // Question text
+                    VStack(spacing: 25) {
+                        // Question text (smaller for long questions)
                         Text(viewModel.currentQuestion.question)
-                            .font(.system(size: 24, weight: .medium, design: .rounded))
+                            .font(.system(size: 20, weight: .medium, design: .rounded))
                             .foregroundColor(.white)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 30)
                             .fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(nil)
 
                         // Status message
                         Text(viewModel.statusMessage)
@@ -344,16 +373,16 @@ struct SettingsView: View {
                                 viewModel.startRecording()
                             }
                         }) {
-                            VStack(spacing: 15) {
+                            VStack(spacing: 12) {
                                 Image(systemName: viewModel.isRecording ? "stop.circle.fill" : "mic.circle.fill")
-                                    .font(.system(size: 80))
+                                    .font(.system(size: 70))
                                     .foregroundColor(viewModel.isRecording ? .red : .white)
 
-                                Text(viewModel.isRecording ? "Tap to Stop Recording" : "Tap to Answer")
-                                    .font(.system(size: 20, weight: .semibold, design: .rounded))
+                                Text(viewModel.isRecording ? "Stop" : "Answer")
+                                    .font(.system(size: 18, weight: .semibold, design: .rounded))
                                     .foregroundColor(.white)
                             }
-                            .frame(width: 280, height: 200)
+                            .frame(width: 260, height: 180)
                             .background(
                                 RoundedRectangle(cornerRadius: 30)
                                     .fill(viewModel.isRecording ? Color.red.opacity(0.2) : AppColors.pastelBlue.opacity(0.3))
@@ -361,6 +390,24 @@ struct SettingsView: View {
                                         RoundedRectangle(cornerRadius: 30)
                                             .stroke(viewModel.isRecording ? Color.red : AppColors.pastelBlue, lineWidth: 3)
                                     )
+                            )
+                        }
+                        .disabled(viewModel.statusMessage.contains("Processing"))
+
+                        // Use Default Answer Button
+                        Button(action: { viewModel.useDefaultAnswer() }) {
+                            HStack(spacing: 10) {
+                                Image(systemName: "text.badge.checkmark")
+                                    .font(.system(size: 18))
+                                Text("Use Default Answer")
+                                    .font(.system(size: 18, weight: .semibold, design: .rounded))
+                            }
+                            .foregroundColor(.white)
+                            .frame(width: 280, height: 55)
+                            .background(
+                                RoundedRectangle(cornerRadius: 20)
+                                    .fill(AppColors.pastelGreen.opacity(0.6))
+                                    .shadow(color: AppColors.pastelGreen.opacity(0.3), radius: 8)
                             )
                         }
                         .disabled(viewModel.statusMessage.contains("Processing"))
@@ -386,17 +433,14 @@ struct SettingsView: View {
 
                             // Repeat question button
                             Button(action: { viewModel.speakCurrentQuestion() }) {
-                                VStack(spacing: 8) {
-                                    Image(systemName: "speaker.wave.2.fill")
-                                    Text("Repeat")
-                                }
-                                .font(.system(size: 16, weight: .semibold, design: .rounded))
-                                .foregroundColor(.white)
-                                .frame(width: 120, height: 50)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 20)
-                                        .fill(AppColors.pastelPurple.opacity(0.5))
-                                )
+                                Text("Repeat")
+                                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                    .foregroundColor(.white)
+                                    .frame(width: 110, height: 50)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 20)
+                                            .fill(AppColors.pastelPurple.opacity(0.5))
+                                    )
                             }
                         }
                     }
@@ -407,6 +451,137 @@ struct SettingsView: View {
         }
         .onAppear {
             viewModel.startSurvey()
+        }
+    }
+}
+
+// MARK: - Celebration View Component
+
+struct CelebrationView: View {
+    let statusMessage: String
+    let onDismiss: () -> Void
+
+    @State private var checkmarkScale: CGFloat = 0.0
+    @State private var checkmarkRotation: Double = -180
+    @State private var textOpacity: Double = 0.0
+    @State private var buttonOpacity: Double = 0.0
+    @State private var particlesOpacity: Double = 0.0
+
+    var body: some View {
+        VStack(spacing: 30) {
+            // Animated particle effects
+            ZStack {
+                ForEach(0..<12, id: \.self) { index in
+                    Image(systemName: "star.fill")
+                        .font(.system(size: CGFloat.random(in: 12...24)))
+                        .foregroundColor([AppColors.pastelBlue, AppColors.pastelPurple, AppColors.pastelGreen, Color.yellow].randomElement() ?? .yellow)
+                        .offset(
+                            x: cos(Double(index) * .pi / 6) * 80,
+                            y: sin(Double(index) * .pi / 6) * 80
+                        )
+                        .opacity(particlesOpacity)
+                }
+            }
+
+            // Animated Checkmark
+            ZStack {
+                // Glowing circle background
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [Color.green.opacity(0.6), Color.green.opacity(0.2)],
+                            center: .center,
+                            startRadius: 20,
+                            endRadius: 80
+                        )
+                    )
+                    .frame(width: 140, height: 140)
+
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 100))
+                    .foregroundColor(.green)
+                    .scaleEffect(checkmarkScale)
+                    .rotationEffect(.degrees(checkmarkRotation))
+            }
+
+            // Success message
+            VStack(spacing: 12) {
+                Text("🎉 Congratulations! 🎉")
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
+                    .opacity(textOpacity)
+
+                Text("Profile Complete!")
+                    .font(.system(size: 26, weight: .semibold, design: .rounded))
+                    .foregroundColor(AppColors.pastelGreen)
+                    .opacity(textOpacity)
+
+                Text(statusMessage)
+                    .font(.system(size: 18, design: .rounded))
+                    .foregroundColor(.white.opacity(0.8))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+                    .opacity(textOpacity)
+
+                Text("You're all set to start navigating!")
+                    .font(.system(size: 16, design: .rounded))
+                    .foregroundColor(.white.opacity(0.7))
+                    .padding(.top, 8)
+                    .opacity(textOpacity)
+            }
+
+            // Done button
+            Button(action: onDismiss) {
+                HStack(spacing: 12) {
+                    Text("Start Exploring")
+                    Image(systemName: "arrow.right.circle.fill")
+                }
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .foregroundColor(.white)
+                .frame(width: 260, height: 70)
+                .background(
+                    RoundedRectangle(cornerRadius: 24)
+                        .fill(
+                            LinearGradient(
+                                colors: [AppColors.pastelBlue, AppColors.pastelPurple],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .shadow(color: AppColors.pastelBlue.opacity(0.5), radius: 15, x: 0, y: 8)
+                )
+            }
+            .padding(.top, 20)
+            .opacity(buttonOpacity)
+        }
+        .onAppear {
+            startCelebrationAnimation()
+        }
+    }
+
+    private func startCelebrationAnimation() {
+        // Checkmark pop-in with rotation
+        withAnimation(.spring(response: 0.6, dampingFraction: 0.6, blendDuration: 0)) {
+            checkmarkScale = 1.2
+            checkmarkRotation = 0
+        }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.7, blendDuration: 0).delay(0.3)) {
+            checkmarkScale = 1.0
+        }
+
+        // Particles fade in
+        withAnimation(.easeIn(duration: 0.5).delay(0.2)) {
+            particlesOpacity = 1.0
+        }
+
+        // Text fade in
+        withAnimation(.easeIn(duration: 0.8).delay(0.5)) {
+            textOpacity = 1.0
+        }
+
+        // Button fade in
+        withAnimation(.easeIn(duration: 0.6).delay(0.9)) {
+            buttonOpacity = 1.0
         }
     }
 }

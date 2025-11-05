@@ -23,7 +23,8 @@ class GoogleMapsService {
             "origin": origin,
             "destination": destination,
             "mode": "walking",
-            "use_cache": true
+            "use_cache": true,
+            "demo_mode": "IOS"
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 

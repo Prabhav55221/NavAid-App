@@ -25,6 +25,41 @@ class UserProfileService {
         let data = try encoder.encode(profile)
         try data.write(to: fileURL)
         print("✅ User profile saved to: \(fileURL.path)")
+
+        // Also send to backend so it can be used immediately
+        Task {
+            await syncProfileToBackend(profile)
+        }
+    }
+
+    // Sync profile to backend
+    private func syncProfileToBackend(_ profile: UserProfile) async {
+        guard let url = URL(string: "http://localhost:8000/api/sync-profile") else { return }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+
+        guard let data = try? encoder.encode(profile) else {
+            print("❌ Failed to encode profile for sync")
+            return
+        }
+
+        request.httpBody = data
+
+        do {
+            let (_, response) = try await URLSession.shared.data(for: request)
+            if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 {
+                print("✅ Profile synced to backend")
+            } else {
+                print("⚠️ Backend sync failed - will use file system fallback")
+            }
+        } catch {
+            print("⚠️ Backend sync error: \(error) - will use file system fallback")
+        }
     }
 
     // Load profile from JSON

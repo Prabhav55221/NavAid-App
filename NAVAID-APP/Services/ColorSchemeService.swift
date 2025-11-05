@@ -21,7 +21,8 @@ class ColorSchemeService {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
         let body: [String: Any] = [
-            "colorblind_description": colorblindDescription
+            "colorblind_description": colorblindDescription,
+            "demo_mode": "IOS"  // Enforce Gemini 2.5 Flash on backend
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
